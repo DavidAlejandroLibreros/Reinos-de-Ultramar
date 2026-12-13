@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reinos de Ultramar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/client/style.css" />
+  </head>
+  <body>
+    <!-- El mapa ocupa toda la pantalla; la interfaz flota encima. -->
+    <div id="viewport"></div>
+
+    <div id="ui">
+      <!-- ── Cabecera fina ─────────────────────────────────────────── -->
+      <header class="topbar">
+        <div class="brand">
+          <span id="brandCrest" class="brand-crest"></span>
+          <span class="brand-name">Reinos de Ultramar</span>
+        </div>
+        <div class="realm-title"><span class="orn"></span><span id="archName">Archipiélago</span><span class="orn"></span></div>
+        <nav class="top-actions">
+          <button class="chip" id="btnNew">Nueva partida</button>
+          <button class="chip" id="btnRules">Reglas</button>
+          <button class="chip round" id="btnMute" title="Silenciar">🔊</button>
+          <button class="chip round" id="btnHide" title="Ocultar interfaz (H)">👁</button>
+        </nav>
+      </header>
+
+      <!-- ── Reinos (se pliega a una columna de escudos) ───────────── -->
+      <aside id="realms" class="realms panel" data-panel="realms">
+        <div class="panel-head">
+          <span class="panel-title">Los Reinos</span>
+          <button class="fold" data-fold="realms" title="Plegar">◂</button>
+        </div>
+        <div id="playersList" class="players"></div>
+      </aside>
+
+      <!-- ── Turno (pergamino compacto + cajón de crónica/mapa) ────── -->
+      <aside id="turn" class="turnpanel" data-panel="turn">
+        <div class="turn-card parchment">
+          <div class="turn-head">
+            <div id="turnCrest" class="turn-crest"></div>
+            <div class="turn-titles">
+              <h2 id="turnTitle">Tu turno</h2>
+              <p id="turnSub" class="turn-sub"></p>
+            </div>
+            <button class="fold dark" data-fold="turn" title="Minimizar">▸</button>
+          </div>
+          <div class="turn-main">
+            <div id="dice" class="dice"></div>
+            <p id="instruction" class="instruction"></p>
+            <div id="modulesBar" class="modules-bar" hidden></div>
+            <button id="primaryAction" class="btn-royal">Tirar dados</button>
+          </div>
+          <button id="drawerToggle" class="drawer-toggle">Crónica y mapa ▾</button>
+        </div>
+
+        <div id="drawer" class="drawer parchment" hidden>
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="cronica">Crónica</button>
+            <button class="tab-btn" data-tab="mapa">Mapa</button>
+          </div>
+          <div class="tab-body" id="tab-cronica"><ul id="log" class="log"></ul></div>
+          <div class="tab-body" id="tab-mapa" hidden>
+            <label>Semilla
+              <div class="row">
+                <input id="seed" type="text" spellcheck="false" />
+                <button id="random" class="mini" title="Semilla aleatoria">🎲</button>
+              </div>
+            </label>
+            <div class="row">
+              <button id="generate" class="mini grow" title="Mismo grupo de reinos, mapa nuevo">Regenerar mapa</button>
+              <button id="debug" class="mini" title="Modo prueba: +3 de cada recurso">+3 🧪</button>
+            </div>
+            <h4>Islas</h4>
+            <ul id="islands" class="kv"></ul>
+            <h4>Producción por jugador</h4>
+            <ul id="stats" class="kv"></ul>
+            <p id="statsTotal" class="fine"></p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ── Herramientas de cámara (columna fina a la izquierda abajo) ── -->
+      <div class="board-tools glass">
+        <button id="zoomIn" class="tool" title="Acercar">+</button>
+        <input id="zoomSlider" type="range" min="0" max="100" value="40" orient="vertical" />
+        <button id="zoomOut" class="tool" title="Alejar">−</button>
+        <span class="sep"></span>
+        <button id="rotLeft" class="tool" title="Girar">⟲</button>
+        <button id="rotRight" class="tool" title="Girar">⟳</button>
+        <button id="recenter" class="tool" title="Centrar">◎</button>
+        <button id="fogToggle" class="tool" title="Mostrar / ocultar niebla">☁</button>
+      </div>
+      <div id="placements" class="board-note glass" hidden></div>
+
+      <!-- ── Dock inferior: recursos + construcción ────────────────── -->
+      <footer id="dock" class="dock" data-panel="dock">
+        <button class="dock-tab" data-fold="dock" title="Plegar">▾</button>
+        <div id="hand" class="hand"></div>
+        <span class="dock-sep"></span>
+        <div id="build" class="build"></div>
+        <span class="dock-sep"></span>
+        <div id="army" class="build army"></div>
+        <div class="dock-notes"><span id="tradeNote"></span><span id="vpNote"></span></div>
+      </footer>
+    </div>
+
+    <!-- ── Ventanas de juego (comercio, descartes, robo) ──────────── -->
+    <div id="modal" class="modal-wrap" hidden>
+      <div class="modal parchment" role="dialog" aria-modal="true">
+        <div class="modal-head">
+          <h3 id="modalTitle"></h3>
+          <button id="modalClose" class="fold dark" title="Cerrar">✕</button>
+        </div>
+        <div id="modalBody"></div>
+      </div>
+    </div>
+
+    <!-- ── Pantalla de inicio ──────────────────────────────────────── -->
+    <section id="lobby" class="lobby" hidden>
+      <header class="lobby-head">
+        <span id="lobbyCrest" class="brand-crest"></span>
+        <h1>Reinos de Ultramar</h1>
+        <p>Reúne a tus rivales, elige estandarte y gobernante, y zarpa hacia el archipiélago.</p>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- Reinos -->
+        <div class="lobby-col panel">
+          <div class="lobby-label">Reinos</div>
+          <div id="lobbyCount" class="seg">
+            <button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+          </div>
+          <div id="lobbySlots" class="slots"></div>
+          <div class="lobby-label">Semilla del mapa</div>
+          <div class="row">
+            <input id="lobbySeed" type="text" spellcheck="false" />
+            <button id="lobbyReseed" class="mini" title="Semilla aleatoria">🎲</button>
+          </div>
+          <div class="lobby-label">Reglas de la sala <small class="host-only">(las elige el anfitrión)</small></div>
+          <div class="opts">
+            <label class="opt-row">Puntos para ganar
+              <select id="optVp"></select>
+            </label>
+            <label class="opt-row">Tiempo por turno
+              <select id="optTimer">
+                <option value="0">Sin límite</option><option value="60">60 s</option><option value="90">90 s</option>
+                <option value="120" selected>120 s</option><option value="180">180 s</option>
+              </select>
+            </label>
+            <label class="toggle">
+              <input id="optEvents" type="checkbox" />
+              <span class="tg"></span>
+              <span class="tg-text"><b>Cartas de evento</b><small>Peste, cosecha dorada, tormentas, revueltas… una por ronda.</small></span>
+            </label>
+            <label class="toggle">
+              <input id="optInvasions" type="checkbox" />
+              <span class="tg"></span>
+              <span class="tg-text"><b>Invasiones</b><small>Hordas bárbaras por tierra y piratas por mar atacan las ciudades.</small></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Escenario del gobernante -->
+        <div class="lobby-stage">
+          <div id="lobbyRealm" class="realm-banner"></div>
+          <div id="govStage" class="gov-stage" title="Arrastra para girar · clic para saludar"></div>
+          <div class="gov-nav">
+            <button id="govPrev" class="chip round" title="Anterior (←)">◂</button>
+            <div class="gov-names">
+              <h2 id="govName"></h2>
+              <p id="govTitle"></p>
+            </div>
+            <button id="govNext" class="chip round" title="Siguiente (→)">▸</button>
+          </div>
+          <p id="govMotto" class="gov-motto"></p>
+        </div>
+
+        <!-- Estandarte y gobernante -->
+        <div class="lobby-col panel">
+          <div class="lobby-label">Estandarte</div>
+          <div id="lobbyColors" class="swatches"></div>
+          <div class="lobby-label">Gobernante</div>
+          <div id="lobbyGovs" class="gov-grid"></div>
+          <div class="gov-card parchment">
+            <h4>Pasiva</h4>
+            <p id="govPassive"></p>
+            <h4>Decreto · <span id="govDecreeName"></span></h4>
+            <p id="govDecree"></p>
+            <label id="lobbyFavoredRow" class="fav" hidden>Número de cosecha doble
+              <select id="lobbyFavored"></select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <footer class="lobby-foot">
+        <button id="lobbyStart" class="btn-royal big">Zarpar</button>
+      </footer>
+
+      <!-- Chat de la sala (al fondo de todo) -->
+      <section class="lobby-chat panel" aria-label="Chat de la sala">
+        <ul id="chatLog" class="chat-log"></ul>
+        <form id="chatForm" class="chat-form">
+          <span id="chatAs" class="chat-as"></span>
+          <input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Escribe a los demás reinos…" />
+          <button class="chip" type="submit">Enviar</button>
+        </form>
+      </section>
+    </section>
+
+    <button id="showUi" class="chip show-ui" hidden>Mostrar interfaz (H)</button>
+    <div id="tooltip" hidden></div>
+    <div id="toast" hidden></div>
+
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "juego",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5174", "--strictPort"],
+      "cwd": "C:\\Users\\USER\\Desktop\\Github Stuff\\Reinos de Ultramar",
+      "port": 5174
+    }
+  ]
+}
